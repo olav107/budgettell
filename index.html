@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f4c5c">
+<title>Reisbudget</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --achtergrond: #eef3f3; --kaart: #ffffff; --tekst: #14282d; --zacht: #52676c;
+    --lijn: #cbd8da; --accent: #0f4c5c; --op-accent: #ffffff;
+    --groen: #17683c; --groen-vlak: #dcf0e3; --rood: #a92a20; --rood-vlak: #fbe3df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --achtergrond: #0d1a1d; --kaart: #17282c; --tekst: #e8f0f1; --zacht: #a3b7bb;
+      --lijn: #385056; --accent: #7cc7d8; --op-accent: #08262e;
+      --groen: #8ddcab; --groen-vlak: #163a26; --rood: #ffaea4; --rood-vlak: #4a1d18;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--achtergrond); color: var(--tekst);
+    font: 17px/1.45 system-ui, sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 16px 16px 120px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  h1, h2 { margin: 0; line-height: 1.2; }
+  h1 { font-size: 22px; } h2 { font-size: 24px; }
+  p { margin: 0; }
+  .zacht { color: var(--zacht); font-size: 15px; }
+  .kaart { background: var(--kaart); border-radius: 16px; padding: 18px; margin-bottom: 12px; }
+  .groot { font-size: clamp(38px, 13vw, 54px); font-weight: 750; line-height: 1.1;
+    margin: 4px 0 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .regel { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0;
+    border-top: 1px solid var(--lijn); }
+  .regel:first-child { border-top: 0; padding-top: 0; }
+  .regel:last-child { padding-bottom: 0; }
+  .regel strong { font-variant-numeric: tabular-nums; text-align: right; }
+  .status { font-weight: 700; font-size: 18px; }
+  .goed { background: var(--groen-vlak); color: var(--groen); }
+  .slecht { background: var(--rood-vlak); color: var(--rood); }
+  .goed .zacht, .slecht .zacht { color: inherit; font-weight: 400; }
+  .tekst-goed { color: var(--groen); } .tekst-slecht { color: var(--rood); }
+
+  button, input { font: inherit; color: inherit; }
+  button { min-height: 52px; border: 1px solid var(--lijn); border-radius: 12px;
+    background: var(--kaart); padding: 10px 16px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .hoofdknop { width: 100%; min-height: 60px; font-size: 19px; background: var(--accent);
+    border-color: var(--accent); color: var(--op-accent); }
+  .onderbalk { position: fixed; inset: auto 0 0; background: var(--achtergrond);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .onderbalk .hoofdknop { display: block; max-width: 448px; margin: 0 auto; }
+
+  dialog { width: 100%; max-width: 480px; height: 100dvh; max-height: none; margin: 0 auto; border: 0;
+    padding: 16px 16px 32px; background: var(--achtergrond); color: var(--tekst); overflow-y: auto; }
+  .kop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  label, legend { display: block; font-weight: 600; margin-bottom: 6px; padding: 0; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .veld { margin-bottom: 18px; }
+  input[type=text], input[type=date] { width: 100%; min-height: 54px; padding: 10px 14px;
+    background: var(--kaart); border: 1px solid var(--zacht); border-radius: 12px; }
+  #bedrag { font-size: 32px; font-weight: 700; min-height: 68px; }
+  .veld .zacht { margin-top: 6px; }
+  .keuzes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .keuzes label { position: relative; grid-column: span 2; margin: 0; }
+  .categorieen label:nth-of-type(n+4) { grid-column: span 3; }
+  .keuzes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .keuzes span { display: grid; place-items: center; min-height: 54px; padding: 6px 4px;
+    background: var(--kaart); border: 1px solid var(--lijn); border-radius: 12px; font-size: 16px; }
+  .keuzes input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--op-accent); }
+  .keuzes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .fout { color: var(--rood); font-weight: 600; margin-bottom: 12px; }
+  .fout:empty { display: none; }
+  .kaart h2 { font-size: 19px; }
+  .balk-regel { margin-top: 14px; }
+  .balk-kop { display: flex; justify-content: space-between; gap: 12px; }
+  .balk-kop strong { font-variant-numeric: tabular-nums; text-align: right; }
+  .balk { height: 12px; margin-top: 5px; border-radius: 0 4px 4px 0; background: var(--achtergrond); overflow: hidden; }
+  .balk div { height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+  .dagkop { margin-top: 18px; font-weight: 600; color: var(--zacht); font-size: 15px; }
+  .uitgave { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+    min-height: 60px; margin-top: 8px; text-align: left; font-weight: 400; }
+  .uitgave > span { min-width: 0; overflow-wrap: anywhere; }
+  .uitgave .bedragen { flex: none; max-width: 55%; text-align: right; font-variant-numeric: tabular-nums; }
+  .uitgave .zacht { display: block; }
+  .knoppen { display: grid; gap: 10px; margin-top: 14px; }
+  .gevaar { width: 100%; color: var(--rood); border-color: var(--rood); }
+  #uitgave-form .gevaar { margin-top: 12px; }
+  #bevestig-scherm { height: fit-content; width: calc(100% - 32px); max-width: 420px; margin: auto; padding: 20px;
+    border-radius: 16px; background: var(--kaart); }
+  #bevestig-scherm p { margin: 10px 0 4px; overflow-wrap: anywhere; }
+  dialog::backdrop { background: rgb(0 0 0 / .55); }
+  #melding { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); width: max-content;
+    max-width: calc(100% - 32px); background: var(--tekst); color: var(--achtergrond);
+    padding: 12px 18px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Reisbudget</h1>
+    <button type="button" id="open-instellen">Instellen</button>
+  </header>
+
+  <section id="leeg" class="kaart">
+    <h2>Welkom</h2>
+    <p style="margin: 8px 0 18px">Vul je budget en reisdatums in. Daarna kun je meteen uitgaven toevoegen.</p>
+    <button type="button" class="hoofdknop" id="start">Reis instellen</button>
+  </section>
+
+  <div id="overzicht" hidden>
+    <section class="kaart">
+      <p id="hero-titel"></p>
+      <p class="groot" id="hero-bedrag"></p>
+      <p id="hero-uitleg" class="zacht"></p>
+    </section>
+    <section class="kaart" id="status-kaart">
+      <p class="status" id="status-tekst"></p>
+      <p class="zacht" id="status-uitleg"></p>
+    </section>
+    <section class="kaart" id="dag-kaart">
+      <div class="regel"><span>Dagbedrag <span id="dag-wanneer"></span></span><strong id="dagbedrag"></strong></div>
+      <div class="regel"><span>Bij de start was dat</span><strong id="startbedrag"></strong></div>
+      <div class="regel"><span>Verschil</span><strong id="dag-verschil"></strong></div>
+      <div class="regel" id="morgen-regel"><span>Morgen, als je nu stopt</span><strong id="morgen"></strong></div>
+    </section>
+    <section class="kaart">
+      <div class="regel"><span>Totaal uitgegeven</span><strong id="uitgegeven"></strong></div>
+      <div class="regel" id="vooraf-regel"><span>Waarvan vooraf</span><strong id="vooraf"></strong></div>
+      <div class="regel"><span id="rest-label"></span><strong id="rest"></strong></div>
+      <div class="regel"><span>Resterende dagen</span><strong id="dagen"></strong></div>
+    </section>
+    <section class="kaart">
+      <h2>Per categorie</h2>
+      <p class="zacht">Alles wat je uitgaf, ook vooraf.</p>
+      <div id="balken"></div>
+    </section>
+    <section class="kaart">
+      <h2>Uitgaven</h2>
+      <p class="zacht" id="lijst-uitleg"></p>
+      <div id="lijst"></div>
+    </section>
+  </div>
+
+  <section class="kaart">
+    <h2>Back-up</h2>
+    <p class="zacht" id="backup-uitleg"></p>
+    <div class="knoppen">
+      <button type="button" id="exporteer">Back-up maken</button>
+      <button type="button" id="importeer">Back-up terugzetten</button>
+    </div>
+    <input type="file" id="backup-bestand" aria-label="Back-upbestand kiezen" hidden>
+    <p class="fout" id="backup-fout" role="alert" style="margin: 12px 0 0"></p>
+  </section>
+  <p class="zacht" id="offline-status" style="text-align: center"></p>
+</main>
+
+<div class="onderbalk" id="onderbalk" hidden>
+  <button type="button" class="hoofdknop" id="open-uitgave">+ Uitgave toevoegen</button>
+</div>
+
+<dialog id="uitgave-scherm" aria-labelledby="uitgave-titel">
+  <form id="uitgave-form" novalidate>
+    <div class="kop"><h2 id="uitgave-titel">Nieuwe uitgave</h2><button type="button" data-sluit>Annuleren</button></div>
+    <div class="veld">
+      <label for="bedrag">Bedrag</label>
+      <input type="text" id="bedrag" inputmode="decimal" autocomplete="off" placeholder="0" autofocus>
+      <p class="zacht" id="omrekening" aria-live="polite"></p>
+    </div>
+    <fieldset class="veld">
+      <legend>Valuta</legend>
+      <div class="keuzes" id="valuta-keuzes"></div>
+    </fieldset>
+    <fieldset class="veld">
+      <legend>Categorie</legend>
+      <div class="keuzes categorieen" id="categorie-keuzes"></div>
+    </fieldset>
+    <div class="veld">
+      <label for="datum">Datum</label>
+      <input type="date" id="datum">
+      <p class="zacht" id="datum-uitleg"></p>
+    </div>
+    <div class="veld">
+      <label for="notitie">Notitie (mag leeg blijven)</label>
+      <input type="text" id="notitie" maxlength="200" autocomplete="off">
+    </div>
+    <p class="fout" id="uitgave-fout" role="alert"></p>
+    <button type="submit" class="hoofdknop">Opslaan</button>
+    <button type="button" class="gevaar" id="verwijder">Verwijderen</button>
+  </form>
+</dialog>
+
+<dialog id="bevestig-scherm" aria-labelledby="bevestig-titel" aria-describedby="bevestig-tekst">
+  <h2 id="bevestig-titel"></h2>
+  <p id="bevestig-tekst"></p>
+  <div class="knoppen">
+    <button type="button" id="bevestig-nee" autofocus>Annuleren</button>
+    <button type="button" class="gevaar" id="bevestig-ja"></button>
+  </div>
+</dialog>
+
+<dialog id="instel-scherm" aria-labelledby="instel-titel">
+  <form id="instel-form" novalidate>
+    <div class="kop"><h2 id="instel-titel">Instellen</h2><button type="button" data-sluit>Annuleren</button></div>
+    <div class="veld">
+      <label for="budget">Totaalbudget in euro's</label>
+      <input type="text" id="budget" inputmode="decimal" autocomplete="off" placeholder="Bijvoorbeeld 1200">
+    </div>
+    <div class="veld"><label for="begin">Eerste reisdag</label><input type="date" id="begin"></div>
+    <div class="veld"><label for="einde">Laatste reisdag</label><input type="date" id="einde"></div>
+    <div class="veld">
+      <label for="koers-IDR">Hoeveel IDR krijg je voor € 1?</label>
+      <input type="text" id="koers-IDR" inputmode="decimal" autocomplete="off">
+      <p class="zacht" id="controle-IDR" aria-live="polite"></p>
+    </div>
+    <div class="veld">
+      <label for="koers-THB">Hoeveel THB krijg je voor € 1?</label>
+      <input type="text" id="koers-THB" inputmode="decimal" autocomplete="off">
+      <p class="zacht" id="controle-THB" aria-live="polite"></p>
+    </div>
+    <p class="zacht" style="margin-bottom: 18px">Een nieuwe koers geldt alleen voor nieuwe uitgaven.</p>
+    <p class="fout" id="instel-fout" role="alert"></p>
+    <button type="submit" class="hoofdknop">Opslaan</button>
+  </form>
+</dialog>
+
+<div id="melding" role="status" hidden></div>
+
+<script>
+"use strict";
+
+// ===== REKENEN =====
+// Alle eurobedragen zijn hele centen, zodat er geen afrondfouten ontstaan.
+// Datums zijn teksten zoals "2027-01-31"; die kun je direct met elkaar vergelijken.
+
+function dagnummer(datum) {
+  const [jaar, maand, dag] = datum.split("-").map(Number);
+  return Date.UTC(jaar, maand - 1, dag) / 86400000;
+}
+function dagenTussen(van, tot) { return dagnummer(tot) - dagnummer(van); }
+
+// Leest "12,50", "12.50", "150.000" en "1.250,75". Geeft null als het geen getal boven nul is.
+function leesGetal(tekst, isKoers = false) {
+  let t = tekst.replace(/\s/g, "");
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) && !(isKoers && /^\d+,\d{3}$/.test(t))) t = t.replace(/,/g, "");
+  else t = t.replace(",", ".");
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(t)) return null;
+  const getal = Number(t);
+  return Number.isFinite(getal) && getal > 0 ? getal : null;
+}
+function naarCenten(bedrag, koers) { return Math.round(bedrag / koers * 100); }
+
+function bereken(reis, uitgaven, vandaag) {
+  const som = (test) => uitgaven.filter(test).reduce((s, u) => s + u.centen, 0);
+  const { budget, begin, einde } = reis;
+  const totaalDagen = dagenTussen(begin, einde) + 1;
+  const fase = vandaag < begin ? "voor" : vandaag > einde ? "na" : "tijdens";
+
+  const uitgegeven = som(() => true);
+  const vooraf = som((u) => u.datum < begin);
+  const uitVandaag = fase === "tijdens" ? som((u) => u.datum === vandaag) : 0;
+  const totVandaag = fase === "na" ? uitgegeven - vooraf : som((u) => u.datum >= begin && u.datum <= vandaag);
+  const rest = budget - uitgegeven;
+  const reisbudget = budget - vooraf;
+
+  const dagNr = fase === "voor" ? 0 : fase === "na" ? totaalDagen : dagenTussen(begin, vandaag) + 1;
+  const resterendeDagen = fase === "voor" ? totaalDagen : fase === "na" ? 0 : totaalDagen - dagNr + 1;
+
+  // Het dagbedrag gaat uit van de stand aan het begin van de dag: de uitgaven van vandaag tellen we terug.
+  let dagbedrag = 0, vandaagOver = 0;
+  if (fase !== "na" && rest >= 0) {
+    dagbedrag = Math.floor((rest + uitVandaag) / resterendeDagen);
+    vandaagOver = dagbedrag - uitVandaag;
+  }
+  const startbedrag = Math.max(0, Math.floor(reisbudget / totaalDagen));
+  const morgen = fase === "tijdens" && resterendeDagen > 1
+    ? Math.max(0, Math.floor(rest / (resterendeDagen - 1))) : null;
+  const schemaMag = Math.round(reisbudget * dagNr / totaalDagen);
+
+  return { fase, totaalDagen, dagNr, resterendeDagen, uitgegeven, vooraf, uitVandaag, totVandaag, rest,
+    dagbedrag, vandaagOver, startbedrag, morgen, schemaMag, voorsprong: schemaMag - totVandaag };
+}
+
+function perCategorie(uitgaven, categorieen) {
+  const totaal = uitgaven.reduce((s, u) => s + u.centen, 0);
+  return categorieen.map((naam) => {
+    const centen = uitgaven.filter((u) => u.categorie === naam).reduce((s, u) => s + u.centen, 0);
+    return { naam, centen, deel: totaal ? centen / totaal : 0 };
+  });
+}
+
+// Nieuwste datum bovenaan; op dezelfde dag staat de laatst ingevoerde uitgave bovenaan.
+function nieuwsteEerst(uitgaven) {
+  return uitgaven.map((u, i) => [u, i])
+    .sort(([a, i], [b, j]) => a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : j - i)
+    .map(([u]) => u);
+}
+
+function isDatum(d) {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const tijd = Date.parse(d + "T00:00:00Z");
+  return !Number.isNaN(tijd) && new Date(tijd).toISOString().slice(0, 10) === d;
+}
+
+// Controleert een back-up helemaal voordat er iets vervangen wordt. Geeft de gegevens terug, of null als er iets niet klopt.
+function leesBackup(tekst, valutas, categorieen) {
+  let d;
+  try { d = JSON.parse(tekst); } catch { return null; }
+  const positief = (g) => typeof g === "number" && Number.isFinite(g) && g > 0;
+  const koersOk = (k) => k === null || positief(k);
+  if (!d || d.app !== "reisbudget" || d.versie !== 1 || !d.reis || !d.koersen || !Array.isArray(d.uitgaven)) return null;
+  const { budget, begin, einde } = d.reis;
+  if (!Number.isSafeInteger(budget) || budget <= 0 || !isDatum(begin) || !isDatum(einde) || einde < begin) return null;
+  if (!koersOk(d.koersen.IDR) || !koersOk(d.koersen.THB) || !valutas.includes(d.laatsteValuta)) return null;
+  const ids = new Set(), uitgaven = [];
+  for (const u of d.uitgaven) {
+    if (!u || typeof u.id !== "string" || !u.id || ids.has(u.id) || !positief(u.bedrag) || !positief(u.koers)
+      || !valutas.includes(u.valuta) || (u.valuta === "EUR" && u.koers !== 1)
+      || !categorieen.includes(u.categorie) || !isDatum(u.datum) || typeof u.notitie !== "string"
+      || !Number.isSafeInteger(u.centen) || u.centen < 1 || u.centen !== naarCenten(u.bedrag, u.koers)) return null;
+    ids.add(u.id);
+    const { id, bedrag, valuta, koers, centen, categorie, datum, notitie } = u;
+    uitgaven.push({ id, bedrag, valuta, koers, centen, categorie, datum, notitie });
+  }
+  return { versie: 1, reis: { budget, begin, einde }, koersen: { IDR: d.koersen.IDR, THB: d.koersen.THB },
+    laatsteValuta: d.laatsteValuta, uitgaven };
+}
+
+// ===== SCHERM =====
+const SLEUTEL = "reisbudget";
+const VALUTA = ["EUR", "IDR", "THB"];
+const CATEGORIEEN = ["Slapen", "Eten", "Vervoer", "Activiteiten", "Overig"];
+const $ = (id) => document.getElementById(id);
+const euro = (centen) => new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(centen / 100);
+const mooieDatum = (d) => new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "long", timeZone: "UTC" })
+  .format(new Date(d + "T00:00:00Z"));
+const dagen = (n) => n + (n === 1 ? " dag" : " dagen");
+const getalTekst = (getal) => getal.toLocaleString("nl-NL", { maximumFractionDigits: 6 });
+const invoer = (getal) => getal ? String(getal).replace(".", ",") : "";
+
+function vandaagDatum() {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+
+function laad() {
+  const leeg = { versie: 1, reis: null, koersen: { IDR: null, THB: null }, laatsteValuta: "EUR", uitgaven: [] };
+  const tekst = localStorage.getItem(SLEUTEL);
+  if (!tekst) return leeg;
+  try { return { ...leeg, ...JSON.parse(tekst) }; }
+  catch {
+    localStorage.setItem(SLEUTEL + "-beschadigd", tekst); // niets weggooien wat misschien nog te redden is
+    return leeg;
+  }
+}
+// Pas als het bewaren gelukt is, gaat de app met de nieuwe gegevens verder.
+function bewaar(nieuw) {
+  try { localStorage.setItem(SLEUTEL, JSON.stringify(nieuw)); }
+  catch { return false; }
+  staat = nieuw;
+  toon();
+  return true;
+}
+const BEWAARFOUT = "Bewaren is niet gelukt. Je browser staat opslag niet toe of de opslag is vol.";
+
+let staat;
+try { staat = laad(); }
+catch { staat = { versie: 1, reis: null, koersen: { IDR: null, THB: null }, laatsteValuta: "EUR", uitgaven: [] }; }
+
+function toon() {
+  const heeftReis = Boolean(staat.reis);
+  $("leeg").hidden = heeftReis;
+  $("overzicht").hidden = $("onderbalk").hidden = $("exporteer").hidden = !heeftReis;
+  $("backup-uitleg").textContent = heeftReis
+    ? "Je gegevens staan alleen in deze browser. Bewaar een back-up ook ergens anders, bijvoorbeeld in je mail."
+    : "Heb je al een back-up? Dan kun je die hier terugzetten.";
+  if (!heeftReis) return;
+
+  const b = bereken(staat.reis, staat.uitgaven, vandaagDatum());
+  const over = b.rest < 0;
+  let titel, bedrag, uitleg, slecht = false;
+  if (over) {
+    titel = "Je budget is op. Je zit eroverheen met"; bedrag = -b.rest; slecht = true;
+    uitleg = b.fase === "na" ? "Je reis is voorbij." : "Je dagbedrag is nu € 0.";
+  } else if (b.fase === "voor") {
+    titel = "Straks per dag te besteden"; bedrag = b.dagbedrag;
+    uitleg = `Je reis begint op ${mooieDatum(staat.reis.begin)}.`;
+  } else if (b.fase === "na") {
+    titel = "Overgehouden van je budget"; bedrag = b.rest; uitleg = "Je reis is voorbij.";
+  } else {
+    slecht = b.vandaagOver < 0;
+    titel = slecht ? "Vandaag te veel uitgegeven" : "Vandaag nog te besteden";
+    bedrag = Math.abs(b.vandaagOver);
+    uitleg = `Dag ${b.dagNr} van ${b.totaalDagen}. Vandaag al uitgegeven: ${euro(b.uitVandaag)}.`;
+  }
+  $("hero-titel").textContent = titel;
+  $("hero-bedrag").textContent = euro(bedrag);
+  $("hero-bedrag").classList.toggle("tekst-slecht", slecht);
+  $("hero-uitleg").textContent = uitleg;
+
+  // Groen of rood: tijdens de reis volgens het schema, en altijd rood als het budget op is.
+  const goed = !over && b.voorsprong >= 0;
+  $("status-kaart").hidden = b.fase === "voor" && !over;
+  $("status-kaart").className = "kaart " + (goed ? "goed" : "slecht");
+  $("status-tekst").textContent = over ? "Je bent over je budget heen"
+    : b.fase === "na" ? "Je bent binnen je budget gebleven"
+    : b.voorsprong === 0 ? "Je ligt precies op schema"
+    : `Je ligt ${euro(Math.abs(b.voorsprong))} ${goed ? "voor" : "achter"} op schema`;
+  $("status-uitleg").textContent = b.fase !== "tijdens" ? ""
+    : `Volgens het schema mocht je onderweg tot en met vandaag ${euro(Math.max(0, b.schemaMag))} uitgeven. Het is ${euro(b.totVandaag)}.`;
+
+  $("dag-kaart").hidden = b.fase !== "tijdens";
+  $("dagbedrag").textContent = euro(b.dagbedrag);
+  $("dag-wanneer").textContent = "vandaag";
+  $("startbedrag").textContent = euro(b.startbedrag);
+  const v = b.dagbedrag - b.startbedrag;
+  $("dag-verschil").textContent = v === 0 ? "Gelijk" : `${v > 0 ? "▲" : "▼"} ${euro(Math.abs(v))} ${v > 0 ? "hoger" : "lager"}`;
+  $("dag-verschil").className = v > 0 ? "tekst-goed" : v < 0 ? "tekst-slecht" : "";
+  $("morgen-regel").hidden = b.morgen === null;
+  if (b.morgen !== null) $("morgen").textContent = euro(b.morgen);
+
+  $("uitgegeven").textContent = euro(b.uitgegeven);
+  $("vooraf-regel").hidden = b.vooraf === 0;
+  $("vooraf").textContent = euro(b.vooraf);
+  $("rest-label").textContent = over ? "Over budget" : "Resterend budget";
+  $("rest").textContent = euro(Math.abs(b.rest));
+  $("rest").className = over ? "tekst-slecht" : "";
+  $("dagen").textContent = dagen(b.resterendeDagen);
+  toonBalken();
+  toonLijst();
+}
+
+function maak(soort, klasse, tekst) {
+  const el = document.createElement(soort);
+  if (klasse) el.className = klasse;
+  if (tekst !== undefined) el.textContent = tekst;
+  return el;
+}
+
+function toonBalken() {
+  $("balken").replaceChildren(...perCategorie(staat.uitgaven, CATEGORIEEN).map(({ naam, centen, deel }) => {
+    const regel = maak("div", "balk-regel"), kop = maak("div", "balk-kop");
+    const balk = maak("div", "balk"), vulling = maak("div");
+    kop.append(maak("span", "", naam), maak("strong", "", `${euro(centen)} (${Math.round(deel * 100)}%)`));
+    vulling.style.width = deel * 100 + "%";
+    balk.setAttribute("aria-hidden", "true"); // het bedrag en percentage staan er al als tekst bij
+    balk.append(vulling);
+    regel.append(kop, balk);
+    return regel;
+  }));
+}
+
+function toonLijst() {
+  $("lijst-uitleg").textContent = staat.uitgaven.length
+    ? "Tik op een uitgave om hem te wijzigen of te verwijderen." : "Je hebt nog geen uitgaven toegevoegd.";
+  const delen = [];
+  let vorige = "";
+  for (const u of nieuwsteEerst(staat.uitgaven)) {
+    if (u.datum !== vorige) {
+      const jaar = u.datum.slice(0, 4) === vandaagDatum().slice(0, 4) ? "" : " " + u.datum.slice(0, 4);
+      delen.push(maak("p", "dagkop", u.datum === vandaagDatum() ? "Vandaag"
+        : mooieDatum(u.datum) + jaar + (u.datum < staat.reis.begin ? " (vooraf)" : "")));
+      vorige = u.datum;
+    }
+    const knop = maak("button", "uitgave"), links = maak("span"), rechts = maak("span", "bedragen");
+    knop.type = "button";
+    links.append(maak("strong", "", u.categorie));
+    if (u.notitie) links.append(maak("span", "zacht", u.notitie));
+    rechts.append(maak("strong", "", euro(u.centen)));
+    if (u.valuta !== "EUR") rechts.append(maak("span", "zacht", `${getalTekst(u.bedrag)} ${u.valuta}`));
+    knop.append(links, rechts);
+    knop.addEventListener("click", () => openUitgave(u));
+    delen.push(knop);
+  }
+  $("lijst").replaceChildren(...delen);
+}
+
+// Vraagt om bevestiging. Sluiten met de terugknop telt als annuleren.
+function vraagBevestiging(titel, tekst, jaTekst) {
+  const scherm = $("bevestig-scherm");
+  $("bevestig-titel").textContent = titel;
+  $("bevestig-tekst").textContent = tekst;
+  $("bevestig-ja").textContent = jaTekst;
+  scherm.returnValue = "";
+  scherm.showModal();
+  return new Promise((klaar) =>
+    scherm.addEventListener("close", () => klaar(scherm.returnValue === "ja"), { once: true }));
+}
+$("bevestig-ja").addEventListener("click", () => $("bevestig-scherm").close("ja"));
+$("bevestig-nee").addEventListener("click", () => $("bevestig-scherm").close(""));
+
+let meldingTimer;
+function meld(tekst) {
+  $("melding").textContent = tekst;
+  $("melding").hidden = false;
+  clearTimeout(meldingTimer);
+  meldingTimer = setTimeout(() => { $("melding").hidden = true; }, 3000);
+}
+
+function maakKeuzes(id, naam, opties) {
+  for (const optie of opties) {
+    const label = document.createElement("label"), input = document.createElement("input"), span = document.createElement("span");
+    input.type = "radio"; input.name = naam; input.value = optie; span.textContent = optie;
+    label.append(input, span);
+    $(id).append(label);
+  }
+}
+maakKeuzes("valuta-keuzes", "valuta", VALUTA);
+maakKeuzes("categorie-keuzes", "categorie", CATEGORIEEN);
+const gekozen = (naam) => document.querySelector(`input[name=${naam}]:checked`)?.value;
+
+// --- Uitgave ---
+let bewerkt = null; // de uitgave die je wijzigt, of null bij een nieuwe uitgave
+
+// Bij wijzigen blijft de koers van toen gelden, zolang de valuta hetzelfde blijft.
+function koersVan(valuta) {
+  if (valuta === "EUR") return 1;
+  return bewerkt?.valuta === valuta ? bewerkt.koers : staat.koersen[valuta];
+}
+function toonUitgaveUitleg() {
+  const valuta = gekozen("valuta"), bedrag = leesGetal($("bedrag").value), koers = koersVan(valuta);
+  $("omrekening").textContent = !koers ? `Vul eerst de koers van ${valuta} in bij Instellen.`
+    : !bedrag ? ""
+    : valuta === "EUR" ? euro(naarCenten(bedrag, 1))
+    : `${getalTekst(bedrag)} ${valuta} is ${euro(naarCenten(bedrag, koers))}`
+      + (bewerkt?.valuta === valuta ? `, met de koers van toen (${getalTekst(koers)})` : "");
+  const d = $("datum").value;
+  $("datum-uitleg").textContent = !d ? "" : d < staat.reis.begin ? "Vóór je reis: telt als kosten vooraf."
+    : d > staat.reis.einde ? `Je reis eindigt op ${mooieDatum(staat.reis.einde)}. Kies een eerdere datum.` : "";
+}
+function openUitgave(uitgave) {
+  bewerkt = uitgave;
+  $("uitgave-form").reset();
+  $("uitgave-fout").textContent = "";
+  $("uitgave-titel").textContent = uitgave ? "Uitgave wijzigen" : "Nieuwe uitgave";
+  $("verwijder").hidden = !uitgave;
+  document.querySelector(`input[name=valuta][value=${uitgave?.valuta ?? staat.laatsteValuta}]`).checked = true;
+  if (uitgave) {
+    $("bedrag").value = invoer(uitgave.bedrag);
+    document.querySelector(`input[name=categorie][value=${uitgave.categorie}]`).checked = true;
+    $("notitie").value = uitgave.notitie;
+  }
+  const vandaag = vandaagDatum();
+  $("datum").value = uitgave ? uitgave.datum : vandaag > staat.reis.einde ? staat.reis.einde : vandaag;
+  toonUitgaveUitleg();
+  $("uitgave-scherm").showModal();
+}
+$("open-uitgave").addEventListener("click", () => openUitgave(null));
+$("verwijder").addEventListener("click", async () => {
+  const weg = bewerkt;
+  const wat = `${weg.categorie}, ${euro(weg.centen)}, ${mooieDatum(weg.datum)}${weg.notitie ? ` (${weg.notitie})` : ""}`;
+  if (!await vraagBevestiging("Uitgave verwijderen?", `${wat}. Dit kun je niet terugdraaien.`, "Verwijderen")) return;
+  if (!bewaar({ ...staat, uitgaven: staat.uitgaven.filter((u) => u.id !== weg.id) })) {
+    $("uitgave-fout").textContent = BEWAARFOUT; return;
+  }
+  $("uitgave-scherm").close();
+  meld("Uitgave verwijderd");
+});
+$("uitgave-form").addEventListener("input", toonUitgaveUitleg);
+$("uitgave-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const bedrag = leesGetal($("bedrag").value), valuta = gekozen("valuta"), koers = koersVan(valuta);
+  const categorie = gekozen("categorie"), datum = $("datum").value;
+  const centen = bedrag && koers ? naarCenten(bedrag, koers) : 0;
+  const fout = !bedrag ? "Vul een bedrag in, bijvoorbeeld 12,50."
+    : !koers ? `Vul eerst de koers van ${valuta} in bij Instellen.`
+    : centen < 1 ? "Dit bedrag is minder dan 1 cent."
+    : !categorie ? "Kies een categorie."
+    : !datum ? "Kies een datum."
+    : datum > staat.reis.einde ? "Deze datum is na je laatste reisdag." : "";
+  $("uitgave-fout").textContent = fout;
+  if (fout) return;
+  const uitgave = { id: bewerkt?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    bedrag, valuta, koers, centen, categorie, datum, notitie: $("notitie").value.trim() };
+  const nieuw = bewerkt
+    ? { ...staat, uitgaven: staat.uitgaven.map((u) => u.id === uitgave.id ? uitgave : u) }
+    : { ...staat, laatsteValuta: valuta, uitgaven: [...staat.uitgaven, uitgave] };
+  if (!bewaar(nieuw)) {
+    $("uitgave-fout").textContent = BEWAARFOUT; return;
+  }
+  $("uitgave-scherm").close();
+  meld(bewerkt ? "Uitgave gewijzigd" : `${euro(centen)} toegevoegd bij ${categorie.toLowerCase()}`);
+});
+
+// --- Instellen ---
+function toonKoersControle() {
+  for (const [valuta, voorbeeld] of [["IDR", 100000], ["THB", 100]]) {
+    const koers = leesGetal($("koers-" + valuta).value, true);
+    $("controle-" + valuta).textContent = koers
+      ? `Controle: ${voorbeeld.toLocaleString("nl-NL")} ${valuta} is ${euro(naarCenten(voorbeeld, koers))}`
+      : "Alleen nodig als je deze valuta gebruikt.";
+  }
+}
+function openInstellen() {
+  $("budget").value = staat.reis ? invoer(staat.reis.budget / 100) : "";
+  $("begin").value = staat.reis?.begin ?? "";
+  $("einde").value = staat.reis?.einde ?? "";
+  for (const v of ["IDR", "THB"]) $("koers-" + v).value = invoer(staat.koersen[v]);
+  $("instel-fout").textContent = "";
+  toonKoersControle();
+  $("instel-scherm").showModal();
+}
+$("open-instellen").addEventListener("click", openInstellen);
+$("start").addEventListener("click", openInstellen);
+$("instel-form").addEventListener("input", toonKoersControle);
+$("instel-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const budget = leesGetal($("budget").value), begin = $("begin").value, einde = $("einde").value;
+  const koersen = {};
+  let fout = !budget ? "Vul een budget in, bijvoorbeeld 1200."
+    : !begin || !einde ? "Vul je eerste en laatste reisdag in."
+    : einde < begin ? "De laatste reisdag ligt vóór de eerste." : "";
+  for (const v of ["IDR", "THB"]) {
+    const tekst = $("koers-" + v).value.trim();
+    koersen[v] = tekst ? leesGetal(tekst, true) : null;
+    if (!fout && tekst && !koersen[v]) fout = `De koers van ${v} is geen geldig getal.`;
+  }
+  $("instel-fout").textContent = fout;
+  if (fout) return;
+  if (!bewaar({ ...staat, reis: { budget: naarCenten(budget, 1), begin, einde }, koersen })) {
+    $("instel-fout").textContent = BEWAARFOUT; return;
+  }
+  $("instel-scherm").close();
+  meld("Instellingen opgeslagen");
+});
+
+// --- Back-up ---
+$("exporteer").addEventListener("click", () => {
+  const inhoud = JSON.stringify({ app: "reisbudget", ...staat }, null, 2);
+  const adres = URL.createObjectURL(new Blob([inhoud], { type: "application/json" }));
+  const link = maak("a");
+  link.href = adres;
+  link.download = `reisbudget-${vandaagDatum()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(adres), 60000);
+  $("backup-fout").textContent = "";
+  meld("Kijk bij je downloads: " + link.download);
+});
+$("importeer").addEventListener("click", () => $("backup-bestand").click());
+$("backup-bestand").addEventListener("change", async () => {
+  const bestand = $("backup-bestand").files[0];
+  $("backup-fout").textContent = "";
+  if (!bestand) return;
+  let nieuw = null;
+  try { nieuw = leesBackup(await bestand.text(), VALUTA, CATEGORIEEN); } catch { /* onleesbaar bestand: melding hieronder */ }
+  $("backup-bestand").value = ""; // zodat je hetzelfde bestand nog eens kunt kiezen
+  if (!nieuw) {
+    $("backup-fout").textContent = "Dit is geen geldige back-up van deze app. Er is niets veranderd.";
+    return;
+  }
+  const aantal = (n) => n + (n === 1 ? " uitgave" : " uitgaven");
+  if (staat.reis && !await vraagBevestiging("Back-up terugzetten?",
+    `Alles wat nu in de app staat (${aantal(staat.uitgaven.length)}) wordt vervangen door de back-up (${aantal(nieuw.uitgaven.length)}). Dit kun je niet terugdraaien.`,
+    "Vervangen")) return;
+  if (!bewaar(nieuw)) { $("backup-fout").textContent = BEWAARFOUT; return; }
+  meld(`Back-up teruggezet: ${aantal(nieuw.uitgaven.length)}`);
+});
+
+for (const knop of document.querySelectorAll("[data-sluit]"))
+  knop.addEventListener("click", () => knop.closest("dialog").close());
+
+// Ververs als je de app weer opent (misschien is het een nieuwe dag) of als een ander tabblad iets wijzigt.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) toon(); });
+window.addEventListener("storage", (e) => { if (e.key === SLEUTEL) { staat = laad(); toon(); } });
+toon();
+
+// Alleen op een webadres: bewaar een kopie van de app voor gebruik zonder internet (zie offline.js).
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("offline.js").catch(() => {
+    $("offline-status").textContent = "De app is nog niet klaar voor gebruik zonder internet.";
+  });
+  navigator.serviceWorker.ready.then(() => {
+    $("offline-status").textContent = "✓ Deze app opent ook zonder internet.";
+  });
+}
+</script>
+</body>
+</html>
